@@ -1,0 +1,20 @@
+[Unit]
+Description=LendIt Express API Service
+After=network.target mongod.service
+Wants=mongod.service
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_dir }}/server
+EnvironmentFile={{ app_dir }}/server/.env
+ExecStart=/usr/bin/node {{ app_dir }}/server/server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=lendit-api
+
+[Install]
+WantedBy=multi-user.target

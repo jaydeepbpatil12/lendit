@@ -1,0 +1,10 @@
+---
+- name: Configure and deploy LendIt MERN stack
+  hosts: lendit_servers
+  become: true
+
+  roles:
+    - common
+    - database
+    - backend
+    - nginx

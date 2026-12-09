@@ -1,0 +1,47 @@
+---
+- name: Update apt package cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install base system packages
+  ansible.builtin.apt:
+    name:
+      - git
+      - curl
+      - build-essential
+      - ca-certificates
+      - gnupg
+    state: present
+
+- name: Create 2GB swapfile to prevent OOM during Vite build on 1 GiB Free Tier RAM
+  ansible.builtin.command:
+    cmd: fallocate -l 2G /swapfile
+    creates: /swapfile
+
+- name: Set secure permissions on swapfile
+  ansible.builtin.file:
+    path: /swapfile
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Format swapfile if not already formatted
+  ansible.builtin.shell: |
+    if ! file /swapfile | grep -q "swap file"; then
+      mkswap /swapfile
+    fi
+  changed_when: false
+
+- name: Enable swapfile immediately if not active
+  ansible.builtin.shell: |
+    if ! swapon --show | grep -q "/swapfile"; then
+      swapon /swapfile
+    fi
+  changed_when: false
+
+- name: Persist swapfile across reboots in fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+    state: present

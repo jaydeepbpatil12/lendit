@@ -5,3 +5,13 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# DevOps / Terraform / Ansible
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform/
+*.pem
+devops/ansible/inventory/hosts.ini
+

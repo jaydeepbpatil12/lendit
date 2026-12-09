@@ -1,0 +1,10 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart lendit-api
+  ansible.builtin.systemd:
+    name: lendit-api
+    state: restarted
+    daemon_reload: true

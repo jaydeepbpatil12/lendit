@@ -1,0 +1,99 @@
+---
+- name: Ensure jwt_secret is provided
+  ansible.builtin.assert:
+    that:
+      - jwt_secret is defined
+      - jwt_secret | length > 0
+    fail_msg: >-
+      jwt_secret must be set before deploying. Pass -e "jwt_secret=<your-secret>"
+      or export LENDIT_JWT_SECRET on the control node.
+
+- name: Download NodeSource GPG key
+  ansible.builtin.get_url:
+    url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+    dest: /tmp/nodesource-repo.gpg.key
+    mode: "0644"
+
+- name: Dearmor NodeSource GPG key to keyring
+  ansible.builtin.command:
+    cmd: gpg --dearmor --output /usr/share/keyrings/nodesource.gpg /tmp/nodesource-repo.gpg.key
+    creates: /usr/share/keyrings/nodesource.gpg
+
+- name: Add NodeSource Node.js 20 LTS apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main"
+    filename: nodesource
+    state: present
+
+- name: Install Node.js 20 LTS
+  ansible.builtin.apt:
+    name: nodejs
+    state: present
+    update_cache: true
+
+- name: Ensure application group exists
+  ansible.builtin.group:
+    name: "{{ app_group }}"
+    system: true
+    state: present
+
+- name: Ensure application user exists
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    group: "{{ app_group }}"
+    system: true
+    shell: /bin/bash
+    home: "{{ app_dir }}"
+    create_home: false
+    state: present
+
+- name: Ensure application directory exists
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+- name: Clone or update LendIt repository
+  ansible.builtin.git:
+    repo: "{{ app_repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ app_branch }}"
+    update: true
+  become_user: "{{ app_user }}"
+  notify: Restart lendit-api
+
+- name: Install backend production dependencies
+  ansible.builtin.command:
+    cmd: npm ci --omit=dev
+    chdir: "{{ app_dir }}/server"
+  become_user: "{{ app_user }}"
+  changed_when: true
+
+- name: Deploy backend .env configuration
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/server/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0600"
+  notify: Restart lendit-api
+
+- name: Deploy systemd unit for LendIt Express API
+  ansible.builtin.template:
+    src: lendit-api.service.j2
+    dest: /etc/systemd/system/lendit-api.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart lendit-api
+
+- name: Start and enable lendit-api service
+  ansible.builtin.systemd:
+    name: lendit-api
+    state: started
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,15 @@
+---
+app_repo_url: "https://github.com/jaydeepbpatil12/lendit.git"
+app_branch: "main"
+app_dir: "/opt/lendit"
+app_user: "lendit"
+app_group: "lendit"
+
+backend_port: 5000
+node_env: "production"
+mongo_uri: "mongodb://127.0.0.1:27017/lendit"
+jwt_secret: "{{ lookup('env', 'LENDIT_JWT_SECRET') | default('', true) }}"
+client_origin: "http://{{ ansible_host | default(inventory_hostname) }}"
+
+web_root: "/var/www/lendit"
+nginx_client_max_body_size: "50M"
