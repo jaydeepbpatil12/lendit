@@ -34,8 +34,16 @@
     owner: www-data
     group: www-data
     directory_mode: "0755"
-    mode: "0644"
+    mode: "u=rwX,g=rX,o=rX"
   notify: Reload nginx
+
+- name: Ensure Nginx web root has executable directory permissions
+  ansible.builtin.file:
+    path: "{{ web_root }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
 
 - name: Remove default Nginx site symlink
   ansible.builtin.file:
